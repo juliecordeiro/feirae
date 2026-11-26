@@ -10,6 +10,7 @@ import { StatusBadge } from "./StatusBadge";
 
 type Dir = "left" | "right";
 const THRESHOLD = 90;
+const EXIT_MS = 360;
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
 /** Deck de cartões no estilo "swipe":
@@ -54,7 +55,7 @@ export function FeiraSwipeDeck({ feiras }: { feiras: Feira[] }) {
       setLeaving(null);
       setDrag(0);
       dxRef.current = 0;
-    }, 280);
+    }, EXIT_MS);
   };
 
   const curtir = () => {
@@ -114,19 +115,20 @@ export function FeiraSwipeDeck({ feiras }: { feiras: Feira[] }) {
 
   const topStyle: React.CSSProperties = leaving
     ? {
-        transform: `translateX(${leaving === "right" ? 620 : -620}px) rotate(${
-          leaving === "right" ? 16 : -16
-        }deg)`,
+        transform:
+          leaving === "right"
+            ? "translateX(640px) translateY(-52px) rotate(18deg) scale(1.03)"
+            : "translateX(-640px) translateY(52px) rotate(-18deg) scale(0.9)",
         opacity: 0,
-        transition: "transform .28s ease, opacity .28s ease",
+        transition: `transform ${EXIT_MS}ms cubic-bezier(.22,.61,.36,1), opacity ${EXIT_MS}ms ease`,
       }
     : {
         transform: `translateX(${drag}px) rotate(${drag / 18}deg)`,
         transition: dragging.current ? "none" : "transform .25s ease",
       };
 
-  const salvarOp = clamp01(drag / THRESHOLD);
-  const descartarOp = clamp01(-drag / THRESHOLD);
+  const salvarOp = leaving === "right" ? 1 : clamp01(drag / THRESHOLD);
+  const descartarOp = leaving === "left" ? 1 : clamp01(-drag / THRESHOLD);
 
   return (
     <div className="select-none">
@@ -185,6 +187,32 @@ export function FeiraSwipeDeck({ feiras }: { feiras: Feira[] }) {
                 style={{ backgroundImage: `url(${atual.foto})` }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10" />
+
+              {/* flash + selo de confirmação ao sair (salvar/descartar) */}
+              {leaving && (
+                <>
+                  <div
+                    className={cn(
+                      "pointer-events-none absolute inset-0",
+                      leaving === "right" ? "bg-brand/40" : "bg-accent/40",
+                    )}
+                  />
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center">
+                    <span
+                      className={cn(
+                        "grid h-24 w-24 animate-pop place-items-center rounded-full text-white shadow-card",
+                        leaving === "right" ? "bg-brand" : "bg-accent",
+                      )}
+                    >
+                      {leaving === "right" ? (
+                        <Bookmark size={44} className="fill-white" />
+                      ) : (
+                        <X size={50} strokeWidth={2.6} />
+                      )}
+                    </span>
+                  </div>
+                </>
+              )}
 
               {/* selos de ação ao arrastar */}
               <span
