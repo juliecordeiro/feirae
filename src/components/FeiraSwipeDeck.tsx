@@ -161,6 +161,7 @@ export function FeiraSwipeDeck({ feiras }: { feiras: Feira[] }) {
             {/* cartão de trás (profundidade) */}
             {proxima && (
               <div
+                key={`back-${proxima.id}`}
                 className="absolute inset-0 scale-[0.94] overflow-hidden rounded-card shadow-card"
                 style={{ transform: "translateY(14px) scale(0.94)" }}
                 aria-hidden="true"
@@ -175,6 +176,7 @@ export function FeiraSwipeDeck({ feiras }: { feiras: Feira[] }) {
 
             {/* cartão do topo (arrastável) */}
             <div
+              key={`top-${atual.id}`}
               className="absolute inset-0 cursor-grab touch-pan-y overflow-hidden rounded-card shadow-card active:cursor-grabbing"
               style={topStyle}
               onPointerDown={onDown}
