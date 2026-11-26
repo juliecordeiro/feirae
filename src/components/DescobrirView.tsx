@@ -10,8 +10,10 @@ import {
   MapPin,
   Navigation,
   Search,
+  SearchX,
   Sun,
   Moon,
+  X,
 } from "lucide-react";
 import { CATEGORIAS, FEIRAS, SEMANA, STATUS_META } from "@/lib/data";
 import type { CategoryId, Feira, Weekday } from "@/lib/types";
@@ -20,17 +22,44 @@ import { GradientHeader } from "./GradientHeader";
 import { StatusBadge } from "./StatusBadge";
 import { SaveButton } from "./SaveButton";
 
+const CAT_LABEL: Record<string, string> = Object.fromEntries(
+  CATEGORIAS.map((c) => [c.id, c.label]),
+);
+
+/** normaliza para busca: minúsculas e sem acentos */
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+
+/** texto pesquisável de uma feira */
+const textoBusca = (f: Feira) =>
+  norm(
+    [
+      f.nome,
+      f.bairro,
+      f.cidade,
+      f.endereco,
+      f.descricao,
+      ...f.tags,
+      ...f.categorias.map((c) => CAT_LABEL[c] ?? ""),
+    ].join(" "),
+  );
+
 export function DescobrirView() {
   const router = useRouter();
   const [dias, setDias] = useState<Weekday[]>([]);
   const [periodo, setPeriodo] = useState<"dia" | "noite" | null>(null);
   const [cats, setCats] = useState<CategoryId[]>([]);
+  const [q, setQ] = useState("");
   const [selId, setSelId] = useState<string>(FEIRAS[1]?.id ?? FEIRAS[0].id);
   const [rota, setRota] = useState(false);
 
   const toggle = <T,>(arr: T[], v: T): T[] =>
     arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
 
+  const busca = norm(q.trim());
   const feiras = useMemo(
     () =>
       FEIRAS.filter((f) => {
@@ -38,13 +67,13 @@ export function DescobrirView() {
         const okPer = !periodo || f.periodo === periodo;
         const okCat =
           cats.length === 0 || f.categorias.some((c) => cats.includes(c));
-        return okDia && okPer && okCat;
+        const okTexto = !busca || textoBusca(f).includes(busca);
+        return okDia && okPer && okCat && okTexto;
       }),
-    [dias, periodo, cats],
+    [dias, periodo, cats, busca],
   );
 
-  const sel =
-    feiras.find((f) => f.id === selId) ?? feiras[0] ?? FEIRAS[0];
+  const sel = feiras.find((f) => f.id === selId) ?? feiras[0];
 
   return (
     <div className="space-y-3">
@@ -67,8 +96,24 @@ export function DescobrirView() {
           </div>
         </div>
         <div className="relative mt-3 flex items-center gap-2 rounded-pill bg-white px-4 py-2.5 text-muted">
-          <Search size={18} className="text-brand" />
-          <span className="text-sm">Feiras, produtos, categorias…</span>
+          <Search size={18} className="shrink-0 text-brand" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Feiras, produtos, categorias…"
+            aria-label="Buscar feiras"
+            className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted"
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={() => setQ("")}
+              aria-label="Limpar busca"
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-canvas text-faint"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
       </GradientHeader>
 
@@ -119,6 +164,55 @@ export function DescobrirView() {
         </div>
         <ChevronRight size={16} className="shrink-0 text-faint" />
       </div>
+
+      {/* Resultados da busca por texto */}
+      {busca && (
+        <div className="space-y-2">
+          <p className="px-1 text-xs font-medium text-muted">
+            {feiras.length === 0
+              ? "Nenhuma feira encontrada"
+              : `${feiras.length} resultado(s)`}
+          </p>
+          {feiras.length === 0 ? (
+            <div className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 text-sm text-muted shadow-card">
+              <SearchX size={20} className="shrink-0 text-faint" />
+              Tente outro termo — por bairro, categoria ou nome da feira.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {feiras.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setSelId(f.id);
+                    setRota(false);
+                  }}
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-card border bg-surface p-2.5 text-left shadow-card transition-colors",
+                    f.id === sel?.id ? "border-brand" : "border-line",
+                  )}
+                >
+                  <span
+                    className="h-14 w-14 shrink-0 rounded-2xl bg-brand-tint bg-cover bg-center"
+                    style={{ backgroundImage: `url(${f.foto})` }}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <StatusBadge status={f.status} />
+                    <span className="mt-1 block truncate font-semibold text-ink">
+                      {f.nome}
+                    </span>
+                    <span className="block truncate text-xs text-muted">
+                      {f.bairro} · {f.tags.join(" · ")}
+                    </span>
+                  </span>
+                  <ChevronRight size={18} className="shrink-0 text-faint" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Mapa */}
       <Mapa
